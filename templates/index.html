@@ -1,0 +1,286 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Integrity Monitoring</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b1120;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        header {
+            background: #111827;
+            padding: 25px;
+            text-align: center;
+            border-bottom: 2px solid #22c55e;
+        }
+
+        header h1 {
+            color: #22c55e;
+            margin: 0;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 1100px;
+            margin: 30px auto;
+        }
+
+        .panel {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 8px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            background: #0f172a;
+            color: white;
+            border: 1px solid #475569;
+            border-radius: 5px;
+        }
+
+        button, .download {
+            display: inline-block;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            margin-top: 20px;
+            margin-right: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .generate {
+            background: #22c55e;
+            color: #052e16;
+        }
+
+        .scan {
+            background: #2563eb;
+            color: white;
+        }
+
+        .download {
+            background: #475569;
+            color: white;
+        }
+
+        button:hover, .download:hover {
+            opacity: 0.85;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            flex: 1;
+            min-width: 150px;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .card h2 {
+            font-size: 32px;
+            margin: 10px;
+        }
+
+        .safe {
+            color: #22c55e;
+        }
+
+        .threat {
+            color: #f87171;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+
+        th {
+            background: #0f172a;
+        }
+
+        .success {
+            color: #22c55e;
+        }
+
+        .error {
+            color: #f87171;
+        }
+
+        footer {
+            text-align: center;
+            color: #94a3b8;
+            padding: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>File Integrity Monitoring</h1>
+    <p>File Integrity Verification & Forensic Analysis</p>
+</header>
+
+<div class="container">
+
+    <div class="panel">
+        <h2>Scan Configuration</h2>
+
+        <form method="POST">
+
+            <label>Directory Path</label>
+            <input type="text" name="directory"
+                   placeholder="Enter directory path"
+                   value="{{ request.form.get('directory', '') }}"
+                   required>
+
+            <label>Hashing Algorithm</label>
+            <select name="algorithm">
+                {% for algo in ['sha256', 'sha512', 'sha1', 'md5'] %}
+                <option value="{{ algo }}"
+                    {% if request.form.get('algorithm', 'sha256') == algo %}
+                    selected
+                    {% endif %}>
+                    {{ algo | upper }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <label>Security Password</label>
+            <input type="password" name="password"
+                   placeholder="Required for baseline generation">
+
+            <label>Filter Results</label>
+            <select name="filter_type">
+                {% for value, name in [
+                    ('all', 'All Files'),
+                    ('safe', 'Safe Files'),
+                    ('modified', 'Modified Files'),
+                    ('new', 'New Files'),
+                    ('deleted', 'Deleted Files'),
+                    ('breach', 'All Integrity Changes')
+                ] %}
+                <option value="{{ value }}"
+                    {% if filter_type == value %}selected{% endif %}>
+                    {{ name }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <button class="generate" name="mode" value="generate">
+                Generate Baseline
+            </button>
+
+            <button class="scan" name="mode" value="check">
+                Run Integrity Scan
+            </button>
+
+            <a class="download" href="/download">
+                Download Report
+            </a>
+
+        </form>
+    </div>
+
+    <div class="stats">
+
+        <div class="card">
+            <p>Total Files</p>
+            <h2>{{ total_files | default(0) }}</h2>
+        </div>
+
+        <div class="card">
+            <p>Safe Files</p>
+            <h2 class="safe">{{ safe_count | default(0) }}</h2>
+        </div>
+
+        <div class="card">
+            <p>Integrity Changes</p>
+            <h2 class="threat">{{ mismatch_count | default(0) }}</h2>
+        </div>
+
+    </div>
+
+    <div class="panel">
+        <h2>Scan Results</h2>
+
+        {% if result %}
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Event</th>
+                        <th>Severity</th>
+                        <th>Last Modified</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in result %}
+                    <tr>
+                        <td class="{{ item.type }}">
+                            {{ item.msg }}
+                        </td>
+                        <td>{{ item.severity }}</td>
+                        <td>{{ item.time }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <p>No scan results available.</p>
+
+        {% endif %}
+    </div>
+
+</div>
+
+<footer>
+    File Integrity Monitoring | Cybersecurity Project
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,10 @@
+baseline.txt
+report.csv
+report.txt
+sample_hashes.txt
+logs/
+__pycache__/
+*.pyc
+.env
+venv/
+.venv/
